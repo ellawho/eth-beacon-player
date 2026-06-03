@@ -1,0 +1,29 @@
+# Caddy reads $DOMAIN, $ACME_EMAIL, and $PORT from the env loaded via
+# docker compose's `env_file: .env`. On first request to https://$DOMAIN
+# Caddy will solve the Let's Encrypt HTTP-01 challenge on port 80, install
+# the cert, and serve HTTPS + HTTP/2 + HTTP/3. Renewal is automatic.
+
+{$DOMAIN} {
+	# Let's Encrypt sends expiry notices here
+	tls {$ACME_EMAIL}
+
+	encode zstd gzip
+
+	# Reverse-proxy to the node app on the internal docker network
+	reverse_proxy beacon_player:{$PORT}
+
+	# Light hardening
+	header {
+		# tell browsers to always use HTTPS for this host going forward
+		Strict-Transport-Security "max-age=31536000; includeSubDomains"
+		X-Content-Type-Options    "nosniff"
+		Referrer-Policy           "strict-origin-when-cross-origin"
+		# don't leak server software
+		-Server
+	}
+
+	log {
+		output stdout
+		format console
+	}
+}

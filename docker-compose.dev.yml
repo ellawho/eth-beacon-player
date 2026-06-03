@@ -1,0 +1,28 @@
+# ---------------------------------------------------------------------------
+# LOCAL DEV compose file.
+#
+#   docker compose up -d --build
+#
+# Starts just the app, bound to 127.0.0.1:${PORT:-8787} on the host.
+# Open http://localhost:8787
+#
+# For the production VM (with HTTPS via Caddy + Let's Encrypt), use
+# docker-compose.prod.yml instead:
+#   docker compose -f docker-compose.prod.yml up -d --build
+
+# open in the browser: http://localhost:8787
+# ---------------------------------------------------------------------------
+
+services:
+  beacon_player:
+    build: .
+    container_name: beacon_player
+    env_file:
+      - .env
+    ports:
+      - "127.0.0.1:${PORT:-8787}:${PORT:-8787}"
+    volumes:
+      - ./data:/app/data
+      - ./public:/app/public:ro
+      - ./backend:/app/backend:ro
+    restart: unless-stopped

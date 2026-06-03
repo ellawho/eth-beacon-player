@@ -1,0 +1,54 @@
+# ---------------------------------------------------------------------------
+# PRODUCTION compose file (the VM).
+#
+#   docker compose -f docker-compose.prod.yml up -d --build
+#
+# Starts:
+#   - beacon_player  (not exposed on the host — only reachable via Caddy)
+#   - caddy          (80/443 public, TLS termination via Let's Encrypt,
+#                     reverse-proxies to beacon_player on the docker network)
+#
+# .env MUST contain DOMAIN and ACME_EMAIL for Caddy to issue a cert:
+#   DOMAIN=beacon-player.geekyflare.com
+#   ACME_EMAIL=you@example.com
+#   PORT=8787
+#   eth_qn_mainnet=https://<your-endpoint>.quiknode.pro/<token>/
+# ---------------------------------------------------------------------------
+
+services:
+  beacon_player:
+    build: .
+    container_name: beacon_player
+    env_file:
+      - .env
+    # Internal only — no host port. Caddy reaches us on the docker network
+    # using the service name + ${PORT}. Every public request lands on Caddy
+    # first (TLS termination), so the app is never directly exposed.
+    expose:
+      - "${PORT:-8787}"
+    volumes:
+      - ./data:/app/data
+      - ./public:/app/public:ro
+      - ./backend:/app/backend:ro
+    restart: unless-stopped
+
+  caddy:
+    image: caddy:2
+    container_name: beacon_caddy
+    depends_on:
+      - beacon_player
+    env_file:
+      - .env                    # so {$DOMAIN}, {$ACME_EMAIL}, {$PORT} expand
+    ports:
+      - "80:80"
+      - "443:443"
+      - "443:443/udp"           # HTTP/3 (QUIC)
+    volumes:
+      - ./Caddyfile:/etc/caddy/Caddyfile:ro
+      - caddy_data:/data        # persists Let's Encrypt cert + ACME account
+      - caddy_config:/config
+    restart: unless-stopped
+
+volumes:
+  caddy_data:
+  caddy_config:
